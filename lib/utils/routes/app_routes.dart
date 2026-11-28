@@ -8,4 +8,5 @@ abstract class AppRoutes {
   static const aiManagement = '/ai-management';
   static const settings = '/settings';
   static const adminLogin = '/admin-login';
+  static const complaintDetails = '/complaint-details';
 }

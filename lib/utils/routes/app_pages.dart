@@ -9,6 +9,7 @@ import '../../screens/departments/departments_view.dart';
 import '../../screens/ai_management/ai_management_view.dart';
 import '../../screens/settings/settings_view.dart';
 import '../../screens/auth/admin_login_view.dart';
+import '../../screens/complaints/complaint_details_view.dart';
 
 import 'app_routes.dart';
 
@@ -26,5 +27,9 @@ class AppPages {
     GetPage(name: AppRoutes.departments, page: () => const DepartmentsView()),
     GetPage(name: AppRoutes.aiManagement, page: () => const AIManagementView()),
     GetPage(name: AppRoutes.settings, page: () => const SettingsView()),
+    GetPage(
+      name: AppRoutes.complaintDetails,
+      page: () => const ComplaintDetailsView(),
+    ),
   ];
 }
