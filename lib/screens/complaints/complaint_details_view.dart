@@ -361,18 +361,14 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
                           value: selectedStatus,
                           isExpanded: true,
                           decoration: _inputDecoration(),
-                          items:
-                              [
-                                'Pending',
-                                'In Progress',
-                                'Completed',
-                                'Rejected',
-                              ].map((status) {
-                                return DropdownMenuItem(
-                                  value: status,
-                                  child: Text(status),
-                                );
-                              }).toList(),
+                          items: ['Pending', 'In Progress', 'Resolved'].map((
+                            status,
+                          ) {
+                            return DropdownMenuItem(
+                              value: status,
+                              child: Text(status),
+                            );
+                          }).toList(),
                           onChanged: (value) {
                             if (value != null) {
                               setState(() {
@@ -438,14 +434,14 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
     Color color;
 
     switch (status) {
-      case 'Completed':
+      case 'Resolved':
         color = Colors.green;
         break;
       case 'In Progress':
-        color = Colors.orange;
+        color = Colors.purple;
         break;
-      case 'Rejected':
-        color = Colors.red;
+      case 'Pending':
+        color = Colors.orange;
         break;
       default:
         color = Colors.blue;
@@ -485,9 +481,11 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
   }
 
   void saveChanges() {
+    Get.back(result: selectedStatus);
+
     Get.snackbar(
       'Success',
-      'Complaint changes saved in demo mode.',
+      'Complaint status updated successfully.',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: Colors.white,
       colorText: darkBlue,

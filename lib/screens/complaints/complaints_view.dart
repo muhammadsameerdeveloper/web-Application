@@ -350,11 +350,17 @@ class _ComplaintsViewState extends State<ComplaintsView> {
                     DataCell(
                       IconButton(
                         tooltip: 'View Complaint',
-                        onPressed: () {
-                          Get.toNamed(
+                        onPressed: () async {
+                          final updatedStatus = await Get.toNamed<String>(
                             '/complaint-details',
                             arguments: complaint,
                           );
+
+                          if (updatedStatus != null) {
+                            setState(() {
+                              complaint['status'] = updatedStatus;
+                            });
+                          }
                         },
                         icon: const Icon(
                           Icons.visibility_outlined,
