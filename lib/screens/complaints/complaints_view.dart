@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../utils/routes/app_routes.dart';
 
 class ComplaintsView extends StatefulWidget {
   const ComplaintsView({super.key});
@@ -352,7 +353,7 @@ class _ComplaintsViewState extends State<ComplaintsView> {
                         tooltip: 'View Complaint',
                         onPressed: () async {
                           final updatedStatus = await Get.toNamed<String>(
-                            '/complaint-details',
+                            AppRoutes.complaintDetails,
                             arguments: complaint,
                           );
 
