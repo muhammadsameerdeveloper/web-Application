@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../controllers/admin_login_controller.dart';
+
 class AdminLoginView extends StatefulWidget {
   const AdminLoginView({super.key});
 
@@ -9,8 +11,7 @@ class AdminLoginView extends StatefulWidget {
 }
 
 class _AdminLoginViewState extends State<AdminLoginView> {
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
+  final controller = Get.put(AdminLoginController());
 
   bool isPasswordVisible = false;
   bool rememberMe = true;
@@ -21,8 +22,7 @@ class _AdminLoginViewState extends State<AdminLoginView> {
 
   @override
   void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
+    Get.delete<AdminLoginController>();
     super.dispose();
   }
 
@@ -151,8 +151,9 @@ class _AdminLoginViewState extends State<AdminLoginView> {
                             ),
                           ),
                           const SizedBox(height: 10),
+
                           TextField(
-                            controller: emailController,
+                            controller: controller.emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: inputDecoration(
                               'Enter your email',
@@ -170,8 +171,9 @@ class _AdminLoginViewState extends State<AdminLoginView> {
                             ),
                           ),
                           const SizedBox(height: 10),
+
                           TextField(
-                            controller: passwordController,
+                            controller: controller.passwordController,
                             obscureText: !isPasswordVisible,
                             decoration:
                                 inputDecoration(
@@ -227,25 +229,60 @@ class _AdminLoginViewState extends State<AdminLoginView> {
 
                           const SizedBox(height: 20),
 
+                          // LOGIN BUTTON WITH FIREBASE LOADER
                           SizedBox(
                             width: double.infinity,
                             height: 54,
-                            child: ElevatedButton(
-                              onPressed: login,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: primary,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                            child: Obx(
+                              () => ElevatedButton(
+                                onPressed: controller.isLoading.value
+                                    ? null
+                                    : controller.login,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primary,
+                                  disabledBackgroundColor: primary.withOpacity(
+                                    0.7,
+                                  ),
+                                  foregroundColor: Colors.white,
+                                  disabledForegroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
-                              ),
-                              child: const Text(
-                                'Sign In',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                child: controller.isLoading.value
+                                    ? const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          SizedBox(
+                                            height: 21,
+                                            width: 21,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.5,
+                                              valueColor:
+                                                  AlwaysStoppedAnimation<Color>(
+                                                    Colors.white,
+                                                  ),
+                                            ),
+                                          ),
+                                          SizedBox(width: 12),
+                                          Text(
+                                            'Verifying Account...',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : const Text(
+                                        'Sign In',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                               ),
                             ),
                           ),
@@ -296,19 +333,7 @@ class _AdminLoginViewState extends State<AdminLoginView> {
     );
   }
 
-  void login() {
-    Get.offAllNamed('/dashboard');
-  }
-
   void showForgotPassword() {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('Forgot Password?'),
-        content: const Text(
-          'Password recovery will be connected with Firebase later.',
-        ),
-        actions: [TextButton(onPressed: Get.back, child: const Text('Close'))],
-      ),
-    );
+    controller.forgotPassword(controller.emailController.text);
   }
 }

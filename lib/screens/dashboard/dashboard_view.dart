@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../controllers/dashboard_controller.dart';
 import '../../utils/colors/app_colors.dart';
@@ -391,37 +392,48 @@ class DashboardView extends GetView<DashboardController> {
             crossAxisSpacing: 15,
             childAspectRatio: isDesktop ? 1.65 : (isTablet ? 2.3 : 3.1),
             children: [
-              _statCard(
-                title: 'Total Students',
-                value: '2,450',
-                change: '+12.5%',
-                icon: Icons.people_alt_rounded,
-                color: const Color(0xFF2563EB),
-                bg: const Color(0xFFE5EDFF),
+              Obx(
+                () => _statCard(
+                  title: 'Total Students',
+                  value: controller.totalStudents.value.toString(),
+                  change: 'Live data',
+                  icon: Icons.people_alt_rounded,
+                  color: const Color(0xFF2563EB),
+                  bg: const Color(0xFFE5EDFF),
+                ),
               ),
-              _statCard(
-                title: 'Total Complaints',
-                value: '186',
-                change: '+8.2%',
-                icon: Icons.report_problem_rounded,
-                color: const Color(0xFFF59E0B),
-                bg: const Color(0xFFFFF3E0),
+
+              Obx(
+                () => _statCard(
+                  title: 'Total Complaints',
+                  value: controller.totalComplaints.value.toString(),
+                  change: 'Live data',
+                  icon: Icons.report_problem_rounded,
+                  color: const Color(0xFFF59E0B),
+                  bg: const Color(0xFFFFF3E0),
+                ),
               ),
-              _statCard(
-                title: 'Pending Complaints',
-                value: '42',
-                change: 'Needs attention',
-                icon: Icons.pending_actions_rounded,
-                color: const Color(0xFFEF4444),
-                bg: const Color(0xFFFFE8E8),
+
+              Obx(
+                () => _statCard(
+                  title: 'Pending Complaints',
+                  value: controller.pendingComplaints.value.toString(),
+                  change: 'Needs attention',
+                  icon: Icons.pending_actions_rounded,
+                  color: const Color(0xFFEF4444),
+                  bg: const Color(0xFFFFE8E8),
+                ),
               ),
-              _statCard(
-                title: 'Resolved Complaints',
-                value: '144',
-                change: '77.4% resolved',
-                icon: Icons.check_circle_rounded,
-                color: const Color(0xFF16A36A),
-                bg: const Color(0xFFE3F8ED),
+
+              Obx(
+                () => _statCard(
+                  title: 'Resolved Complaints',
+                  value: controller.resolvedComplaints.value.toString(),
+                  change: 'Live data',
+                  icon: Icons.check_circle_rounded,
+                  color: const Color(0xFF16A36A),
+                  bg: const Color(0xFFE3F8ED),
+                ),
               ),
             ],
           ),
@@ -684,11 +696,45 @@ class DashboardView extends GetView<DashboardController> {
             style: TextStyle(color: AppColors.greyColor, fontSize: 11),
           ),
           const SizedBox(height: 25),
-          _progressItem('Resolved', '144', 0.774, const Color(0xFF16A36A)),
+          Obx(() {
+            final total = controller.totalComplaints.value;
+            final count = controller.resolvedComplaints.value;
+
+            return _progressItem(
+              'Resolved',
+              count.toString(),
+              total == 0 ? 0 : count / total,
+              const Color(0xFF16A36A),
+            );
+          }),
+
           const SizedBox(height: 19),
-          _progressItem('Pending', '42', 0.226, const Color(0xFFF59E0B)),
+
+          Obx(() {
+            final total = controller.totalComplaints.value;
+            final count = controller.pendingComplaints.value;
+
+            return _progressItem(
+              'Pending',
+              count.toString(),
+              total == 0 ? 0 : count / total,
+              const Color(0xFFF59E0B),
+            );
+          }),
+
           const SizedBox(height: 19),
-          _progressItem('In Progress', '28', 0.15, AppColors.primaryColor),
+
+          Obx(() {
+            final total = controller.totalComplaints.value;
+            final count = controller.inProgressComplaints.value;
+
+            return _progressItem(
+              'In Progress',
+              count.toString(),
+              total == 0 ? 0 : count / total,
+              AppColors.primaryColor,
+            );
+          }),
         ],
       ),
     );
