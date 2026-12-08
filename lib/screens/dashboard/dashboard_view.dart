@@ -37,7 +37,7 @@ class DashboardView extends GetView<DashboardController> {
     );
   }
 
-  // SIDEBAR - OVERFLOW FIXED
+  // SIDEBAR
   Widget _sidebar() {
     return Container(
       width: 255,
@@ -46,7 +46,6 @@ class DashboardView extends GetView<DashboardController> {
         children: [
           const SizedBox(height: 28),
 
-          // LOGO
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: Row(
@@ -94,7 +93,6 @@ class DashboardView extends GetView<DashboardController> {
 
           const SizedBox(height: 30),
 
-          // SCROLLABLE MENU
           Expanded(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -151,7 +149,6 @@ class DashboardView extends GetView<DashboardController> {
             ),
           ),
 
-          // ADMIN PROFILE - FIXED AT BOTTOM
           Container(
             margin: const EdgeInsets.all(15),
             padding: const EdgeInsets.all(14),
@@ -228,7 +225,6 @@ class DashboardView extends GetView<DashboardController> {
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
         child: InkWell(
           borderRadius: BorderRadius.circular(11),
-
           onTap: () {
             controller.changeMenu(index);
 
@@ -246,18 +242,8 @@ class DashboardView extends GetView<DashboardController> {
               Get.toNamed(AppRoutes.aiManagement);
             } else if (index == 7) {
               Get.toNamed(AppRoutes.settings);
-            } else if (index != 0) {
-              Get.snackbar(
-                title,
-                'This section will be developed next.',
-                snackPosition: SnackPosition.BOTTOM,
-                backgroundColor: Colors.white,
-                colorText: AppColors.darkBlueColor,
-                margin: const EdgeInsets.all(15),
-              );
             }
           },
-
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
@@ -307,6 +293,7 @@ class DashboardView extends GetView<DashboardController> {
                 icon: const Icon(Icons.menu_rounded),
               ),
             ),
+
           const Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -328,6 +315,18 @@ class DashboardView extends GetView<DashboardController> {
               ],
             ),
           ),
+
+          // REFRESH BUTTON
+          IconButton(
+            tooltip: 'Refresh Dashboard',
+            onPressed: controller.refreshDashboard,
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: AppColors.darkBlueColor,
+            ),
+          ),
+
+          // NOTIFICATIONS
           IconButton(
             onPressed: () {
               Get.snackbar(
@@ -341,12 +340,15 @@ class DashboardView extends GetView<DashboardController> {
               color: AppColors.darkBlueColor,
             ),
           ),
+
           const SizedBox(width: 8),
+
           const CircleAvatar(
             radius: 19,
             backgroundColor: AppColors.lightBlueColor,
             child: Icon(Icons.person, color: AppColors.primaryColor),
           ),
+
           if (isDesktop) ...[
             const SizedBox(width: 10),
             const Column(
@@ -374,92 +376,188 @@ class DashboardView extends GetView<DashboardController> {
   }
 
   // DASHBOARD CONTENT
+
+  // DASHBOARD CONTENT WITH LOADING AND ERROR UI
   Widget _dashboardContent(bool isDesktop, bool isTablet) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(isDesktop ? 28 : 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _welcomeBanner(),
-          const SizedBox(height: 25),
-          _sectionTitle('Dashboard Statistics'),
-          const SizedBox(height: 15),
-          GridView.count(
-            crossAxisCount: isDesktop ? 4 : (isTablet ? 2 : 1),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 15,
-            crossAxisSpacing: 15,
-            childAspectRatio: isDesktop ? 1.65 : (isTablet ? 2.3 : 3.1),
+    return Obx(() {
+      // LOADING UI
+      if (controller.isLoading.value) {
+        return const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Obx(
-                () => _statCard(
-                  title: 'Total Students',
-                  value: controller.totalStudents.value.toString(),
-                  change: 'Live data',
-                  icon: Icons.people_alt_rounded,
-                  color: const Color(0xFF2563EB),
-                  bg: const Color(0xFFE5EDFF),
+              CircularProgressIndicator(
+                color: AppColors.primaryColor,
+                strokeWidth: 3,
+              ),
+              SizedBox(height: 18),
+              Text(
+                'Loading Dashboard...',
+                style: TextStyle(
+                  color: AppColors.darkBlueColor,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-
-              Obx(
-                () => _statCard(
-                  title: 'Total Complaints',
-                  value: controller.totalComplaints.value.toString(),
-                  change: 'Live data',
-                  icon: Icons.report_problem_rounded,
-                  color: const Color(0xFFF59E0B),
-                  bg: const Color(0xFFFFF3E0),
-                ),
-              ),
-
-              Obx(
-                () => _statCard(
-                  title: 'Pending Complaints',
-                  value: controller.pendingComplaints.value.toString(),
-                  change: 'Needs attention',
-                  icon: Icons.pending_actions_rounded,
-                  color: const Color(0xFFEF4444),
-                  bg: const Color(0xFFFFE8E8),
-                ),
-              ),
-
-              Obx(
-                () => _statCard(
-                  title: 'Resolved Complaints',
-                  value: controller.resolvedComplaints.value.toString(),
-                  change: 'Live data',
-                  icon: Icons.check_circle_rounded,
-                  color: const Color(0xFF16A36A),
-                  bg: const Color(0xFFE3F8ED),
-                ),
+              SizedBox(height: 6),
+              Text(
+                'Fetching university data from Firebase',
+                style: TextStyle(color: AppColors.greyColor, fontSize: 11),
               ),
             ],
           ),
-          const SizedBox(height: 28),
-          if (isDesktop)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        );
+      }
+
+      // ERROR UI
+      if (controller.errorMessage.value.isNotEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(25),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Expanded(flex: 3, child: _complaintChart()),
-                const SizedBox(width: 18),
-                Expanded(flex: 2, child: _complaintOverview()),
+                Container(
+                  height: 75,
+                  width: 75,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFE8E8),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.cloud_off_rounded,
+                    color: Colors.red,
+                    size: 38,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Unable to Load Dashboard',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.darkBlueColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Please check your internet connection and try again.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.greyColor, fontSize: 12),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: controller.refreshDashboard,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Try Again'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 13,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
               ],
-            )
-          else ...[
-            _complaintChart(),
-            const SizedBox(height: 18),
-            _complaintOverview(),
+            ),
+          ),
+        );
+      }
+
+      // NORMAL DASHBOARD UI
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(isDesktop ? 28 : 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _welcomeBanner(),
+            const SizedBox(height: 25),
+
+            _sectionTitle('Dashboard Statistics'),
+            const SizedBox(height: 15),
+
+            GridView.count(
+              crossAxisCount: isDesktop ? 4 : (isTablet ? 2 : 1),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 15,
+              crossAxisSpacing: 15,
+              childAspectRatio: isDesktop ? 1.65 : (isTablet ? 2.3 : 3.1),
+              children: [
+                Obx(
+                  () => _statCard(
+                    title: 'Total Students',
+                    value: controller.totalStudents.value.toString(),
+                    change: 'Live data',
+                    icon: Icons.people_alt_rounded,
+                    color: const Color(0xFF2563EB),
+                    bg: const Color(0xFFE5EDFF),
+                  ),
+                ),
+                Obx(
+                  () => _statCard(
+                    title: 'Total Complaints',
+                    value: controller.totalComplaints.value.toString(),
+                    change: 'Live data',
+                    icon: Icons.report_problem_rounded,
+                    color: const Color(0xFFF59E0B),
+                    bg: const Color(0xFFFFF3E0),
+                  ),
+                ),
+                Obx(
+                  () => _statCard(
+                    title: 'Pending Complaints',
+                    value: controller.pendingComplaints.value.toString(),
+                    change: 'Needs attention',
+                    icon: Icons.pending_actions_rounded,
+                    color: const Color(0xFFEF4444),
+                    bg: const Color(0xFFFFE8E8),
+                  ),
+                ),
+                Obx(
+                  () => _statCard(
+                    title: 'Resolved Complaints',
+                    value: controller.resolvedComplaints.value.toString(),
+                    change: 'Live data',
+                    icon: Icons.check_circle_rounded,
+                    color: const Color(0xFF16A36A),
+                    bg: const Color(0xFFE3F8ED),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 28),
+
+            if (isDesktop)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: _complaintChart()),
+                  const SizedBox(width: 18),
+                  Expanded(flex: 2, child: _complaintOverview()),
+                ],
+              )
+            else ...[
+              _complaintChart(),
+              const SizedBox(height: 18),
+              _complaintOverview(),
+            ],
+
+            const SizedBox(height: 28),
+            _recentComplaints(),
+            const SizedBox(height: 25),
+            _recentActivity(),
+            const SizedBox(height: 30),
           ],
-          const SizedBox(height: 28),
-          _recentComplaints(),
-          const SizedBox(height: 25),
-          _recentActivity(),
-          const SizedBox(height: 30),
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 
   // WELCOME BANNER
@@ -578,6 +676,7 @@ class DashboardView extends GetView<DashboardController> {
               ),
             ],
           ),
+
           Row(
             children: [
               Text(
@@ -608,8 +707,9 @@ class DashboardView extends GetView<DashboardController> {
   }
 
   // COMPLAINT CHART
+
+  // FIREBASE WEEKLY COMPLAINT CHART
   Widget _complaintChart() {
-    final values = [35.0, 55.0, 42.0, 75.0, 60.0, 90.0, 68.0];
     final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Container(
@@ -628,47 +728,78 @@ class DashboardView extends GetView<DashboardController> {
           ),
           const SizedBox(height: 5),
           const Text(
-            'Weekly complaint activity',
+            'Daily complaints - Last 7 days',
             style: TextStyle(color: AppColors.greyColor, fontSize: 11),
           ),
           const SizedBox(height: 25),
-          SizedBox(
-            height: 175,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(values.length, (index) {
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Container(
-                          height: values[index] * 1.45,
-                          decoration: BoxDecoration(
-                            color: index == 5
-                                ? AppColors.primaryColor
-                                : AppColors.lightBlueColor,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(7),
+
+          Obx(() {
+            final values = controller.weeklyComplaintCounts;
+
+            if (values.length != 7) {
+              return const SizedBox(
+                height: 175,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+
+            final maxValue = values.isEmpty
+                ? 1
+                : values.reduce((a, b) => a > b ? a : b);
+
+            return SizedBox(
+              height: 175,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: List.generate(7, (index) {
+                  final value = values[index];
+
+                  final barHeight = maxValue == 0
+                      ? 4.0
+                      : (value / maxValue) * 125;
+
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            value.toString(),
+                            style: const TextStyle(
+                              color: AppColors.greyColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 9),
-                        Text(
-                          days[index],
-                          style: const TextStyle(
-                            color: AppColors.greyColor,
-                            fontSize: 10,
+                          const SizedBox(height: 5),
+                          Container(
+                            height: barHeight,
+                            decoration: BoxDecoration(
+                              color: index == 6
+                                  ? AppColors.primaryColor
+                                  : AppColors.lightBlueColor,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(7),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 9),
+                          Text(
+                            days[index],
+                            style: const TextStyle(
+                              color: AppColors.greyColor,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }),
-            ),
-          ),
+                  );
+                }),
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -696,6 +827,7 @@ class DashboardView extends GetView<DashboardController> {
             style: TextStyle(color: AppColors.greyColor, fontSize: 11),
           ),
           const SizedBox(height: 25),
+
           Obx(() {
             final total = controller.totalComplaints.value;
             final count = controller.resolvedComplaints.value;
@@ -773,7 +905,7 @@ class DashboardView extends GetView<DashboardController> {
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
           child: LinearProgressIndicator(
-            value: progress,
+            value: progress.clamp(0.0, 1.0),
             minHeight: 8,
             backgroundColor: const Color(0xFFEDF1F7),
             valueColor: AlwaysStoppedAnimation(color),
@@ -806,65 +938,110 @@ class DashboardView extends GetView<DashboardController> {
               ),
               TextButton(
                 onPressed: () {
-                  Get.snackbar(
-                    'Complaints',
-                    'Complaints management will be available soon.',
-                  );
+                  Get.toNamed(AppRoutes.complaints);
                 },
                 child: const Text('View All'),
               ),
             ],
           ),
+
           const SizedBox(height: 15),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowColor: WidgetStateProperty.all(const Color(0xFFF6F8FC)),
-              columnSpacing: 35,
-              columns: const [
-                DataColumn(label: Text('Complaint ID')),
-                DataColumn(label: Text('Student')),
-                DataColumn(label: Text('Category')),
-                DataColumn(label: Text('Date')),
-                DataColumn(label: Text('Status')),
-              ],
-              rows: [
-                _complaintRow(
-                  '#CMP-1024',
-                  'Ali Ahmed',
-                  'Facilities',
-                  '26 Nov 2026',
-                  'Pending',
+
+          Obx(() {
+            final complaints = controller.recentComplaints;
+
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowColor: WidgetStateProperty.all(
+                  const Color(0xFFF6F8FC),
                 ),
-                _complaintRow(
-                  '#CMP-1023',
-                  'Sara Khan',
-                  'Transport',
-                  '25 Nov 2026',
-                  'Resolved',
-                ),
-                _complaintRow(
-                  '#CMP-1022',
-                  'Usman Malik',
-                  'IT Support',
-                  '24 Nov 2026',
-                  'In Progress',
-                ),
-                _complaintRow(
-                  '#CMP-1021',
-                  'Ayesha Noor',
-                  'Academics',
-                  '23 Nov 2026',
-                  'Resolved',
-                ),
-              ],
-            ),
-          ),
+                columnSpacing: 35,
+                columns: const [
+                  DataColumn(label: Text('Complaint ID')),
+                  DataColumn(label: Text('Student')),
+                  DataColumn(label: Text('Category')),
+                  DataColumn(label: Text('Date')),
+                  DataColumn(label: Text('Status')),
+                ],
+                rows: complaints.isEmpty
+                    ? [
+                        const DataRow(
+                          cells: [
+                            DataCell(Text('—')),
+                            DataCell(Text('No complaints yet')),
+                            DataCell(Text('—')),
+                            DataCell(Text('—')),
+                            DataCell(Text('—')),
+                          ],
+                        ),
+                      ]
+                    : complaints.map((complaint) {
+                        final studentName =
+                            complaint['studentName'] ??
+                            complaint['name'] ??
+                            complaint['studentEmail'] ??
+                            complaint['uid'] ??
+                            'Student';
+
+                        final category =
+                            complaint['selectedCategory'] ??
+                            complaint['category'] ??
+                            'Other';
+
+                        final status =
+                            complaint['status']?.toString() ?? 'Pending';
+
+                        final complaintId =
+                            complaint['id']?.toString() ?? 'N/A';
+
+                        return _complaintRow(
+                          '#$complaintId',
+                          studentName.toString(),
+                          category.toString(),
+                          _formatComplaintDate(complaint['createdAt']),
+                          status,
+                        );
+                      }).toList(),
+              ),
+            );
+          }),
         ],
       ),
     );
   }
 
+  // COMPLAINT DATE FORMAT
+  String _formatComplaintDate(dynamic value) {
+    DateTime? date;
+
+    if (value is Timestamp) {
+      date = value.toDate();
+    } else if (value is DateTime) {
+      date = value;
+    }
+
+    if (date == null) return '—';
+
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  // COMPLAINT TABLE ROW
   DataRow _complaintRow(
     String id,
     String student,
@@ -872,7 +1049,7 @@ class DashboardView extends GetView<DashboardController> {
     String date,
     String status,
   ) {
-    Color statusColor = status == 'Resolved'
+    final Color statusColor = status == 'Resolved'
         ? const Color(0xFF16A36A)
         : status == 'Pending'
         ? const Color(0xFFF59E0B)
@@ -906,6 +1083,8 @@ class DashboardView extends GetView<DashboardController> {
   }
 
   // RECENT ACTIVITY
+
+  // FIREBASE RECENT ACTIVITY
   Widget _recentActivity() {
     return Container(
       width: double.infinity,
@@ -923,27 +1102,63 @@ class DashboardView extends GetView<DashboardController> {
             ),
           ),
           const SizedBox(height: 18),
-          _activityItem(
-            Icons.person_add_alt_1_rounded,
-            'New student registered',
-            'Ali Ahmed joined the platform',
-            '10 min ago',
-            const Color(0xFF2563EB),
-          ),
-          _activityItem(
-            Icons.report_problem_rounded,
-            'New complaint submitted',
-            'A facilities complaint was reported',
-            '35 min ago',
-            const Color(0xFFF59E0B),
-          ),
-          _activityItem(
-            Icons.check_circle_rounded,
-            'Complaint resolved',
-            'Transport complaint was resolved',
-            '1 hour ago',
-            const Color(0xFF16A36A),
-          ),
+
+          Obx(() {
+            final activities = controller.recentActivities;
+
+            if (activities.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 25),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.history_rounded,
+                        size: 35,
+                        color: AppColors.greyColor,
+                      ),
+                      SizedBox(height: 10),
+                      Text(
+                        'No recent activity found',
+                        style: TextStyle(
+                          color: AppColors.greyColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              children: activities.map((activity) {
+                final type = activity['type']?.toString() ?? '';
+
+                IconData icon;
+                Color color;
+
+                if (type == 'student') {
+                  icon = Icons.person_add_alt_1_rounded;
+                  color = const Color(0xFF2563EB);
+                } else if (type == 'resolved') {
+                  icon = Icons.check_circle_rounded;
+                  color = const Color(0xFF16A36A);
+                } else {
+                  icon = Icons.report_problem_rounded;
+                  color = const Color(0xFFF59E0B);
+                }
+
+                return _activityItem(
+                  icon,
+                  activity['title']?.toString() ?? '',
+                  activity['subtitle']?.toString() ?? '',
+                  controller.getTimeAgo(activity['date']),
+                  color,
+                );
+              }).toList(),
+            );
+          }),
         ],
       ),
     );
@@ -966,6 +1181,7 @@ class DashboardView extends GetView<DashboardController> {
             child: Icon(icon, color: color, size: 19),
           ),
           const SizedBox(width: 12),
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -989,6 +1205,7 @@ class DashboardView extends GetView<DashboardController> {
               ],
             ),
           ),
+
           Text(
             time,
             style: const TextStyle(color: AppColors.greyColor, fontSize: 9),
@@ -998,6 +1215,7 @@ class DashboardView extends GetView<DashboardController> {
     );
   }
 
+  // COMMON CARD DECORATION
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,

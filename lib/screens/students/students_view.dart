@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import '../../controllers/students_controller.dart';
 import '../../utils/routes/app_routes.dart';
 
 class StudentsView extends StatefulWidget {
@@ -14,89 +16,56 @@ class _StudentsViewState extends State<StudentsView> {
   static const Color darkBlue = Color(0xFF17315F);
   static const Color background = Color(0xFFF6F8FC);
 
-  final searchController = TextEditingController();
+  late final StudentsController controller;
+  final TextEditingController searchController = TextEditingController();
 
-  String selectedDepartment = 'All Departments';
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final studentIdController = TextEditingController();
+  final passwordController = TextEditingController();
 
-  final List<String> departments = [
-    'All Departments',
+  final RxString selectedDepartment = ''.obs;
+  final RxString selectedSemester = '1st Semester'.obs;
+  final RxBool obscurePassword = true.obs;
+
+  final List<String> departmentOptions = [
     'Computer Science',
     'Software Engineering',
-    'Business Administration',
+    'Information Technology',
     'Electrical Engineering',
+    'Mechanical Engineering',
+    'Business Administration',
+    'English',
+    'Mathematics',
   ];
 
-  final List<Map<String, String>> students = [
-    {
-      'id': 'STU-1001',
-      'name': 'Ali Ahmed',
-      'email': 'ali@student.edu',
-      'department': 'Computer Science',
-      'semester': '6th',
-      'status': 'Active',
-    },
-    {
-      'id': 'STU-1002',
-      'name': 'Sara Khan',
-      'email': 'sara@student.edu',
-      'department': 'Software Engineering',
-      'semester': '4th',
-      'status': 'Active',
-    },
-    {
-      'id': 'STU-1003',
-      'name': 'Usman Malik',
-      'email': 'usman@student.edu',
-      'department': 'Business Administration',
-      'semester': '5th',
-      'status': 'Active',
-    },
-    {
-      'id': 'STU-1004',
-      'name': 'Ayesha Noor',
-      'email': 'ayesha@student.edu',
-      'department': 'Electrical Engineering',
-      'semester': '3rd',
-      'status': 'Inactive',
-    },
-    {
-      'id': 'STU-1005',
-      'name': 'Hassan Raza',
-      'email': 'hassan@student.edu',
-      'department': 'Computer Science',
-      'semester': '7th',
-      'status': 'Active',
-    },
-    {
-      'id': 'STU-1006',
-      'name': 'Fatima Ali',
-      'email': 'fatima@student.edu',
-      'department': 'Software Engineering',
-      'semester': '2nd',
-      'status': 'Active',
-    },
+  final List<String> semesterOptions = [
+    '1st Semester',
+    '2nd Semester',
+    '3rd Semester',
+    '4th Semester',
+    '5th Semester',
+    '6th Semester',
+    '7th Semester',
+    '8th Semester',
   ];
 
-  List<Map<String, String>> get filteredStudents {
-    return students.where((student) {
-      final query = searchController.text.toLowerCase();
+  @override
+  void initState() {
+    super.initState();
 
-      final matchesSearch =
-          student['name']!.toLowerCase().contains(query) ||
-          student['id']!.toLowerCase().contains(query) ||
-          student['email']!.toLowerCase().contains(query);
-
-      final matchesDepartment =
-          selectedDepartment == 'All Departments' ||
-          student['department'] == selectedDepartment;
-
-      return matchesSearch && matchesDepartment;
-    }).toList();
+    controller = Get.isRegistered<StudentsController>()
+        ? Get.find<StudentsController>()
+        : Get.put(StudentsController());
   }
 
   @override
   void dispose() {
     searchController.dispose();
+    nameController.dispose();
+    emailController.dispose();
+    studentIdController.dispose();
+    passwordController.dispose();
     super.dispose();
   }
 
@@ -155,13 +124,10 @@ class _StudentsViewState extends State<StudentsView> {
 
   Widget _heading() {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         IconButton(
           tooltip: 'Back to Dashboard',
-          onPressed: () {
-            Get.offNamed(AppRoutes.dashboard);
-          },
+          onPressed: () => Get.offNamed(AppRoutes.dashboard),
           icon: const Icon(Icons.arrow_back_rounded, color: darkBlue, size: 24),
           style: IconButton.styleFrom(
             backgroundColor: Colors.white,
@@ -198,7 +164,7 @@ class _StudentsViewState extends State<StudentsView> {
 
   Widget _addButton() {
     return ElevatedButton.icon(
-      onPressed: () => _showStudentDialog(),
+      onPressed: _showAddStudentDialog,
       icon: const Icon(Icons.add, size: 19),
       label: const Text('Add New Student'),
       style: ElevatedButton.styleFrom(
@@ -210,11 +176,366 @@ class _StudentsViewState extends State<StudentsView> {
     );
   }
 
+  // ADD STUDENT DIALOG
+  void _showAddStudentDialog() {
+    nameController.clear();
+    emailController.clear();
+    studentIdController.clear();
+    passwordController.text = controller.generateTemporaryPassword();
+
+    selectedDepartment.value = departmentOptions.first;
+    selectedSemester.value = semesterOptions.first;
+    obscurePassword.value = true;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(25),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        height: 45,
+                        width: 45,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8EFFF),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          color: primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Add New Student',
+                              style: TextStyle(
+                                color: darkBlue,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Create a new university student account.',
+                              style: TextStyle(
+                                color: Colors.blueGrey,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  _formLabel('Full Name'),
+                  _textField(
+                    controller: nameController,
+                    hint: 'Enter student full name',
+                    icon: Icons.person_outline,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  _formLabel('Email Address'),
+                  _textField(
+                    controller: emailController,
+                    hint: 'student@example.com',
+                    icon: Icons.email_outlined,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  _formLabel('Student ID'),
+                  _textField(
+                    controller: studentIdController,
+                    hint: 'e.g. STU-2026-001',
+                    icon: Icons.badge_outlined,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  _formLabel('Department'),
+                  Obx(
+                    () => DropdownButtonFormField<String>(
+                      value: selectedDepartment.value,
+                      isExpanded: true,
+                      decoration: _inputDecoration(
+                        'Select department',
+                        Icons.account_balance_outlined,
+                      ),
+                      items: departmentOptions.map((department) {
+                        return DropdownMenuItem(
+                          value: department,
+                          child: Text(department),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          selectedDepartment.value = value;
+                        }
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  _formLabel('Semester'),
+                  Obx(
+                    () => DropdownButtonFormField<String>(
+                      value: selectedSemester.value,
+                      isExpanded: true,
+                      decoration: _inputDecoration(
+                        'Select semester',
+                        Icons.school_outlined,
+                      ),
+                      items: semesterOptions.map((semester) {
+                        return DropdownMenuItem(
+                          value: semester,
+                          child: Text(semester),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          selectedSemester.value = value;
+                        }
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  _formLabel('Temporary Password'),
+                  Obx(
+                    () => TextField(
+                      controller: passwordController,
+                      obscureText: obscurePassword.value,
+                      decoration:
+                          _inputDecoration(
+                            'Temporary password',
+                            Icons.lock_outline,
+                          ).copyWith(
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Generate Password',
+                                  onPressed: () {
+                                    passwordController.text = controller
+                                        .generateTemporaryPassword();
+                                  },
+                                  icon: const Icon(
+                                    Icons.refresh_rounded,
+                                    color: primary,
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () {
+                                    obscurePassword.toggle();
+                                  },
+                                  icon: Icon(
+                                    obscurePassword.value
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  const Text(
+                    'Password must contain at least 8 characters. Share it securely with the student.',
+                    style: TextStyle(color: Colors.blueGrey, fontSize: 10),
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                            side: const BorderSide(color: Color(0xFFE0E7F0)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(color: darkBlue),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Obx(
+                          () => ElevatedButton.icon(
+                            onPressed: controller.isCreating.value
+                                ? null
+                                : () => _submitStudent(dialogContext),
+                            icon: controller.isCreating.value
+                                ? const SizedBox(
+                                    height: 17,
+                                    width: 17,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.person_add_alt_1, size: 17),
+                            label: Text(
+                              controller.isCreating.value
+                                  ? 'Creating...'
+                                  : 'Create Student',
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // SUBMIT STUDENT
+  Future<void> _submitStudent(BuildContext dialogContext) async {
+    final name = nameController.text.trim();
+    final email = emailController.text.trim();
+    final studentId = studentIdController.text.trim();
+    final password = passwordController.text;
+
+    if (name.isEmpty ||
+        email.isEmpty ||
+        studentId.isEmpty ||
+        password.isEmpty) {
+      _showMessage('Missing Fields', 'Please fill in all required fields.');
+      return;
+    }
+
+    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+    if (!emailRegex.hasMatch(email)) {
+      _showMessage('Invalid Email', 'Please enter a valid email address.');
+      return;
+    }
+
+    if (password.length < 8) {
+      _showMessage(
+        'Weak Password',
+        'Temporary password must contain at least 8 characters.',
+      );
+      return;
+    }
+
+    final success = await controller.createStudent(
+      name: name,
+      email: email,
+      studentId: studentId,
+      department: selectedDepartment.value,
+      semester: selectedSemester.value,
+      password: password,
+    );
+
+    if (success && mounted) {
+      Navigator.pop(dialogContext);
+    }
+  }
+
+  void _showMessage(String title, String message) {
+    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
+  }
+
+  // FORM HELPERS
+  Widget _formLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: darkBlue,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  Widget _textField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      decoration: _inputDecoration(hint, icon),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hint, IconData icon) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Colors.blueGrey, fontSize: 11),
+      prefixIcon: Icon(icon, color: primary, size: 19),
+      filled: true,
+      fillColor: background,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: BorderSide.none,
+      ),
+    );
+  }
+
   // STATISTICS
   Widget _statistics() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        int columns = constraints.maxWidth > 900
+        final columns = constraints.maxWidth > 900
             ? 4
             : constraints.maxWidth > 550
             ? 2
@@ -228,33 +549,41 @@ class _StudentsViewState extends State<StudentsView> {
           mainAxisSpacing: 15,
           childAspectRatio: columns == 1 ? 3.2 : 1.8,
           children: [
-            _statCard(
-              'Total Students',
-              '2,450',
-              Icons.people_alt_rounded,
-              primary,
-              const Color(0xFFE8EFFF),
+            Obx(
+              () => _statCard(
+                'Total Students',
+                controller.totalStudents.toString(),
+                Icons.people_alt_rounded,
+                primary,
+                const Color(0xFFE8EFFF),
+              ),
             ),
-            _statCard(
-              'Active Students',
-              '2,180',
-              Icons.verified_user_rounded,
-              const Color(0xFF16A36A),
-              const Color(0xFFE7F8EF),
+            Obx(
+              () => _statCard(
+                'Active Students',
+                controller.activeStudents.toString(),
+                Icons.verified_user_rounded,
+                const Color(0xFF16A36A),
+                const Color(0xFFE7F8EF),
+              ),
             ),
-            _statCard(
-              'Inactive Students',
-              '270',
-              Icons.person_off_rounded,
-              const Color(0xFFF59E0B),
-              const Color(0xFFFFF4E5),
+            Obx(
+              () => _statCard(
+                'Inactive Students',
+                controller.inactiveStudents.toString(),
+                Icons.person_off_rounded,
+                const Color(0xFFF59E0B),
+                const Color(0xFFFFF4E5),
+              ),
             ),
-            _statCard(
-              'Departments',
-              '08',
-              Icons.account_balance_rounded,
-              const Color(0xFF8B5CF6),
-              const Color(0xFFF0EAFE),
+            Obx(
+              () => _statCard(
+                'Departments',
+                controller.totalDepartments.toString().padLeft(2, '0'),
+                Icons.account_balance_rounded,
+                const Color(0xFF8B5CF6),
+                const Color(0xFFF0EAFE),
+              ),
             ),
           ],
         );
@@ -354,30 +683,87 @@ class _StudentsViewState extends State<StudentsView> {
             },
           ),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Student Records',
-                  style: TextStyle(
-                    color: darkBlue,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+          Obx(
+            () => Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Student Records',
+                    style: TextStyle(
+                      color: darkBlue,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                '${filteredStudents.length} Students',
-                style: const TextStyle(
-                  color: primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                Text(
+                  '${controller.filteredStudents.length} Students',
+                  style: const TextStyle(
+                    color: primary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 15),
-          _studentsTable(),
+          Obx(() {
+            if (controller.isLoading.value) {
+              return const Padding(
+                padding: EdgeInsets.all(35),
+                child: Center(
+                  child: Column(
+                    children: [
+                      CircularProgressIndicator(color: primary),
+                      SizedBox(height: 12),
+                      Text('Loading students from Firebase...'),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            if (controller.errorMessage.value.isNotEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(25),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.red,
+                      size: 35,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Unable to load students',
+                      style: TextStyle(
+                        color: darkBlue,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      controller.errorMessage.value,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.blueGrey,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: controller.refreshStudents,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try Again'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return _studentsTable();
+          }),
         ],
       ),
     );
@@ -386,7 +772,7 @@ class _StudentsViewState extends State<StudentsView> {
   Widget _searchField() {
     return TextField(
       controller: searchController,
-      onChanged: (_) => setState(() {}),
+      onChanged: controller.updateSearch,
       decoration: InputDecoration(
         hintText: 'Search name, email or student ID...',
         prefixIcon: const Icon(Icons.search, color: primary),
@@ -402,42 +788,43 @@ class _StudentsViewState extends State<StudentsView> {
   }
 
   Widget _departmentFilter() {
-    return DropdownButtonFormField<String>(
-      value: selectedDepartment,
-      isExpanded: true,
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: background,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide.none,
-        ),
-      ),
-      items: departments.map((department) {
-        return DropdownMenuItem(
-          value: department,
-          child: Text(
-            department,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11),
+    return Obx(
+      () => DropdownButtonFormField<String>(
+        value:
+            controller.departments.contains(controller.selectedDepartment.value)
+            ? controller.selectedDepartment.value
+            : 'All Departments',
+        isExpanded: true,
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: background,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
           ),
-        );
-      }).toList(),
-      onChanged: (value) {
-        if (value != null) {
-          setState(() => selectedDepartment = value);
-        }
-      },
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: BorderSide.none,
+          ),
+        ),
+        items: controller.departments.map((department) {
+          return DropdownMenuItem(
+            value: department,
+            child: Text(
+              department,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11),
+            ),
+          );
+        }).toList(),
+        onChanged: controller.updateDepartment,
+      ),
     );
   }
 
   // STUDENTS TABLE
   Widget _studentsTable() {
-    final list = filteredStudents;
+    final list = controller.filteredStudents;
 
     if (list.isEmpty) {
       return const Padding(
@@ -478,6 +865,14 @@ class _StudentsViewState extends State<StudentsView> {
           DataColumn(label: Text('ACTIONS')),
         ],
         rows: list.map((student) {
+          final name = student['name']?.toString() ?? 'Unknown Student';
+          final email = student['email']?.toString() ?? 'No email';
+          final studentId = student['id']?.toString() ?? 'N/A';
+          final department =
+              student['department']?.toString() ?? 'Not specified';
+          final semester = student['semester']?.toString() ?? 'N/A';
+          final status = student['status']?.toString() ?? 'Active';
+
           return DataRow(
             cells: [
               DataCell(
@@ -489,7 +884,7 @@ class _StudentsViewState extends State<StudentsView> {
                         radius: 17,
                         backgroundColor: const Color(0xFFE8EFFF),
                         child: Text(
-                          student['name']![0],
+                          name.isNotEmpty ? name[0].toUpperCase() : '?',
                           style: const TextStyle(
                             color: primary,
                             fontWeight: FontWeight.w800,
@@ -504,14 +899,14 @@ class _StudentsViewState extends State<StudentsView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              student['name']!,
+                              name,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              student['email']!,
+                              email,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.blueGrey,
@@ -525,18 +920,15 @@ class _StudentsViewState extends State<StudentsView> {
                   ),
                 ),
               ),
-              DataCell(Text(student['id']!)),
+              DataCell(Text(studentId)),
               DataCell(
                 SizedBox(
                   width: 155,
-                  child: Text(
-                    student['department']!,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(department, overflow: TextOverflow.ellipsis),
                 ),
               ),
-              DataCell(Text(student['semester']!)),
-              DataCell(_statusBadge(student['status']!)),
+              DataCell(Text(semester)),
+              DataCell(_statusBadge(status)),
               DataCell(
                 Row(
                   children: [
@@ -550,20 +942,26 @@ class _StudentsViewState extends State<StudentsView> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () => _showStudentDialog(student: student),
+                      tooltip: 'Edit Student',
+                      onPressed: () => _editStudent(student),
                       icon: const Icon(
                         Icons.edit_outlined,
-                        color: Colors.orange,
+                        color: primary,
                         size: 19,
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () => _deleteStudent(student),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: Colors.redAccent,
+                      tooltip: status.toLowerCase() == 'active'
+                          ? 'Deactivate Student'
+                          : 'Activate Student',
+                      onPressed: () => _changeStudentStatus(student),
+                      icon: Icon(
+                        status.toLowerCase() == 'active'
+                            ? Icons.block_rounded
+                            : Icons.check_circle_outline,
+                        color: status.toLowerCase() == 'active'
+                            ? Colors.redAccent
+                            : Colors.green,
                         size: 19,
                       ),
                     ),
@@ -578,7 +976,7 @@ class _StudentsViewState extends State<StudentsView> {
   }
 
   Widget _statusBadge(String status) {
-    final active = status == 'Active';
+    final active = status.toLowerCase() == 'active';
     final color = active ? const Color(0xFF16A36A) : Colors.redAccent;
 
     return Container(
@@ -598,186 +996,242 @@ class _StudentsViewState extends State<StudentsView> {
     );
   }
 
-  // ADD / EDIT STUDENT
-  void _showStudentDialog({Map<String, String>? student}) {
-    final isEditing = student != null;
+  // VIEW STUDENT
 
-    final nameController = TextEditingController(text: student?['name'] ?? '');
-    final emailController = TextEditingController(
-      text: student?['email'] ?? '',
-    );
-    final idController = TextEditingController(text: student?['id'] ?? '');
+  void _editStudent(Map<String, dynamic> student) {
+    final uid = student['uid'].toString();
 
-    String department = student?['department'] ?? departments[1];
-    String semester = student?['semester'] ?? '1st';
-    String status = student?['status'] ?? 'Active';
+    final department = (student['department'] ?? '').toString();
+    final semester = (student['semester'] ?? '1st Semester').toString();
+    final status = (student['status'] ?? 'Active').toString();
+
+    final editDepartment = departmentOptions.contains(department)
+        ? department.obs
+        : departmentOptions.first.obs;
+
+    final editSemester = semesterOptions.contains(semester)
+        ? semester.obs
+        : semesterOptions.first.obs;
+
+    final editStatus = status.toLowerCase() == 'inactive'
+        ? 'Inactive'.obs
+        : 'Active'.obs;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              title: Text(
-                isEditing ? 'Edit Student' : 'Add New Student',
-                style: const TextStyle(
-                  color: darkBlue,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              content: SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _dialogField(nameController, 'Full Name'),
-                      const SizedBox(height: 12),
-                      _dialogField(emailController, 'Email Address'),
-                      const SizedBox(height: 12),
-                      _dialogField(idController, 'Student ID'),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: department,
-                        decoration: _inputDecoration('Department'),
-                        items: departments
-                            .where((e) => e != 'All Departments')
-                            .map(
-                              (e) => DropdownMenuItem(value: e, child: Text(e)),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setDialogState(() => department = value);
-                          }
-                        },
+        return Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Edit Student',
+                      style: TextStyle(
+                        color: darkBlue,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: semester,
-                        decoration: _inputDecoration('Semester'),
-                        items:
-                            [
-                              '1st',
-                              '2nd',
-                              '3rd',
-                              '4th',
-                              '5th',
-                              '6th',
-                              '7th',
-                              '8th',
-                            ].map((e) {
-                              return DropdownMenuItem(value: e, child: Text(e));
-                            }).toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setDialogState(() => semester = value);
-                          }
-                        },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      student['name']?.toString() ?? 'Student',
+                      style: const TextStyle(
+                        color: Colors.blueGrey,
+                        fontSize: 12,
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: status,
-                        decoration: _inputDecoration('Status'),
-                        items: ['Active', 'Inactive'].map((e) {
-                          return DropdownMenuItem(value: e, child: Text(e));
+                    ),
+                    const SizedBox(height: 22),
+
+                    _formLabel('Department'),
+                    Obx(
+                      () => DropdownButtonFormField<String>(
+                        value: editDepartment.value,
+                        isExpanded: true,
+                        decoration: _inputDecoration(
+                          'Select department',
+                          Icons.account_balance_outlined,
+                        ),
+                        items: departmentOptions.map((item) {
+                          return DropdownMenuItem(
+                            value: item,
+                            child: Text(item),
+                          );
                         }).toList(),
                         onChanged: (value) {
                           if (value != null) {
-                            setDialogState(() => status = value);
+                            editDepartment.value = value;
                           }
                         },
                       ),
-                    ],
-                  ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _formLabel('Semester'),
+                    Obx(
+                      () => DropdownButtonFormField<String>(
+                        value: editSemester.value,
+                        isExpanded: true,
+                        decoration: _inputDecoration(
+                          'Select semester',
+                          Icons.school_outlined,
+                        ),
+                        items: semesterOptions.map((item) {
+                          return DropdownMenuItem(
+                            value: item,
+                            child: Text(item),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            editSemester.value = value;
+                          }
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _formLabel('Account Status'),
+                    Obx(
+                      () => DropdownButtonFormField<String>(
+                        value: editStatus.value,
+                        decoration: _inputDecoration(
+                          'Select status',
+                          Icons.verified_user_outlined,
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'Active',
+                            child: Text('Active'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Inactive',
+                            child: Text('Inactive'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            editStatus.value = value;
+                          }
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 25),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(dialogContext),
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Obx(
+                            () => ElevatedButton(
+                              onPressed: controller.isUpdating.value
+                                  ? null
+                                  : () async {
+                                      final success = await controller
+                                          .updateStudent(
+                                            uid: uid,
+                                            department: editDepartment.value,
+                                            semester: editSemester.value,
+                                            status: editStatus.value,
+                                          );
+
+                                      if (success && mounted) {
+                                        Navigator.pop(dialogContext);
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primary,
+                                foregroundColor: Colors.white,
+                              ),
+                              child: controller.isUpdating.value
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text('Save Changes'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () {
-                    if (nameController.text.trim().isEmpty ||
-                        emailController.text.trim().isEmpty ||
-                        idController.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please complete all fields.'),
-                        ),
-                      );
-                      return;
-                    }
-
-                    final newStudent = {
-                      'name': nameController.text.trim(),
-                      'email': emailController.text.trim(),
-                      'id': idController.text.trim(),
-                      'department': department,
-                      'semester': semester,
-                      'status': status,
-                    };
-
-                    setState(() {
-                      if (isEditing) {
-                        final index = students.indexOf(student);
-                        if (index != -1) {
-                          students[index] = newStudent;
-                        }
-                      } else {
-                        students.add(newStudent);
-                      }
-                    });
-
-                    Navigator.pop(dialogContext);
-                    nameController.dispose();
-                    emailController.dispose();
-                    idController.dispose();
-                  },
-                  child: Text(isEditing ? 'Update Student' : 'Add Student'),
-                ),
-              ],
-            );
-          },
+            ),
+          ),
         );
       },
     );
   }
 
-  Widget _dialogField(TextEditingController controller, String label) {
-    return TextField(
-      controller: controller,
-      decoration: _inputDecoration(label),
-    );
-  }
+  void _changeStudentStatus(Map<String, dynamic> student) {
+    final currentStatus = (student['status'] ?? 'Active').toString();
 
-  InputDecoration _inputDecoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(fontSize: 12),
-      filled: true,
-      fillColor: background,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: BorderSide.none,
+    final newStatus = currentStatus.toLowerCase() == 'active'
+        ? 'Inactive'
+        : 'Active';
+
+    final studentName = student['name']?.toString() ?? 'this student';
+
+    Get.dialog(
+      AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(
+          '$newStatus Student?',
+          style: const TextStyle(color: darkBlue, fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          'Are you sure you want to set $studentName as $newStatus?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              Get.back();
+
+              await controller.updateStudentStatus(
+                uid: student['uid'].toString(),
+                status: newStatus,
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primary,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(newStatus),
+          ),
+        ],
       ),
     );
   }
 
-  // VIEW STUDENT
-  void _viewStudent(Map<String, String> student) {
+  void _viewStudent(Map<String, dynamic> student) {
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
@@ -791,17 +1245,17 @@ class _StudentsViewState extends State<StudentsView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _detailRow('Name', student['name']!),
-              _detailRow('Student ID', student['id']!),
-              _detailRow('Email', student['email']!),
-              _detailRow('Department', student['department']!),
-              _detailRow('Semester', student['semester']!),
-              _detailRow('Status', student['status']!),
+              _detailRow('Name', student['name']),
+              _detailRow('Student ID', student['id']),
+              _detailRow('Email', student['email']),
+              _detailRow('Department', student['department']),
+              _detailRow('Semester', student['semester']),
+              _detailRow('Status', student['status']),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Close'),
             ),
           ],
@@ -810,7 +1264,7 @@ class _StudentsViewState extends State<StudentsView> {
     );
   }
 
-  Widget _detailRow(String title, String value) {
+  Widget _detailRow(String title, dynamic value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -822,7 +1276,7 @@ class _StudentsViewState extends State<StudentsView> {
           ),
           const SizedBox(height: 3),
           Text(
-            value,
+            value?.toString() ?? 'N/A',
             style: const TextStyle(
               color: darkBlue,
               fontWeight: FontWeight.w700,
@@ -831,36 +1285,6 @@ class _StudentsViewState extends State<StudentsView> {
           ),
         ],
       ),
-    );
-  }
-
-  // DELETE STUDENT
-  void _deleteStudent(Map<String, String> student) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete Student'),
-          content: Text('Are you sure you want to delete ${student['name']}?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.redAccent,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                setState(() => students.remove(student));
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
     );
   }
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../controllers/complaints_controller.dart';
+
 class ComplaintDetailsView extends StatefulWidget {
   const ComplaintDetailsView({super.key});
 
@@ -13,6 +15,8 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
   static const Color darkBlue = Color(0xFF17315F);
   static const Color background = Color(0xFFF6F8FC);
 
+  final ComplaintsController controller = Get.find<ComplaintsController>();
+
   final List<String> departments = [
     'Computer Science',
     'Electrical Engineering',
@@ -24,27 +28,72 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
 
   String selectedStatus = 'Pending';
   String selectedDepartment = 'Student Affairs';
+
+  bool isSaving = false;
+
+  dynamic get complaint => Get.arguments;
+
   @override
   void initState() {
     super.initState();
 
     if (Get.arguments is Map) {
-      selectedStatus = Get.arguments['status'] ?? 'Pending';
+      final data = Get.arguments as Map;
+
+      selectedStatus = (data['status'] ?? 'Pending').toString();
+
+      final department = (data['department'] ?? 'Student Affairs').toString();
+
+      if (departments.contains(department)) {
+        selectedDepartment = department;
+      }
     }
   }
-
-  dynamic get complaint => Get.arguments;
 
   String getValue(List<String> keys, String fallback) {
     if (complaint is Map) {
       for (final key in keys) {
         final value = complaint[key];
+
         if (value != null && value.toString().isNotEmpty) {
           return value.toString();
         }
       }
     }
+
     return fallback;
+  }
+
+  String _formatDate(dynamic value) {
+    if (value is DateTime) {
+      return '${value.day} ${_monthName(value.month)} ${value.year}';
+    }
+
+    if (value != null && value.runtimeType.toString() == 'Timestamp') {
+      final date = value.toDate();
+      return '${date.day} ${_monthName(date.month)} ${date.year}';
+    }
+
+    return value?.toString() ?? 'N/A';
+  }
+
+  String _monthName(int month) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    return months[month - 1];
   }
 
   @override
@@ -53,33 +102,34 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
       'title',
       'subject',
       'complaintTitle',
-    ], 'Internet Connection Problem');
+    ], 'Untitled Complaint');
 
     final id = getValue(['id', 'complaintId'], 'CMP-001');
 
-    final description = getValue(
-      ['description', 'details', 'message'],
-      'The internet connection is not working properly in the university computer lab. Students are facing difficulty attending online classes and completing their assignments.',
-    );
+    final description = getValue([
+      'description',
+      'details',
+      'message',
+    ], 'No description available.');
 
-    final category = getValue(['category'], 'Technical Issue');
+    final category = getValue(['selectedCategory', 'category'], 'Other');
 
     final student = getValue([
       'studentName',
       'student',
       'name',
       'submittedBy',
-    ], 'Muhammad Ahmed');
+    ], 'Unknown Student');
 
-    final email = getValue(['email', 'studentEmail'], 'student@university.edu');
+    final email = getValue(['email', 'studentEmail'], 'N/A');
 
-    final date = getValue([
-      'date',
-      'createdAt',
-      'submittedDate',
-    ], '28 November 2026');
+    final date = _formatDate(
+      complaint is Map ? complaint['createdAt'] ?? complaint['date'] : null,
+    );
 
-    final priority = getValue(['priority'], 'Medium');
+    final priority = getValue(['aiPriority', 'priority'], 'Medium');
+
+    final aiSummary = getValue(['aiSummary'], 'No AI summary available.');
 
     return Scaffold(
       backgroundColor: background,
@@ -93,14 +143,15 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header
+                  // HEADER
                   Row(
                     children: [
                       IconButton(
-                        onPressed: Get.back,
+                        onPressed: () => Get.back(),
                         icon: const Icon(Icons.arrow_back_rounded),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFFE5E7EB)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -150,14 +201,9 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
 
                   const SizedBox(height: 25),
 
-                  // Complaint title
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                  // COMPLAINT INFORMATION
+                  _sectionCard(
+                    title: 'Complaint Information',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -169,15 +215,16 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
                               size: 25,
                             ),
                             const SizedBox(width: 10),
-                            const Text(
-                              'Complaint Information',
-                              style: TextStyle(
-                                color: darkBlue,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                            const Expanded(
+                              child: Text(
+                                'Complaint Overview',
+                                style: TextStyle(
+                                  color: darkBlue,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                            const Spacer(),
                             _statusBadge(selectedStatus),
                           ],
                         ),
@@ -234,62 +281,32 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
 
                   const SizedBox(height: 22),
 
-                  // Student information
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                  // AI SUMMARY
+                  _sectionCard(
+                    title: 'AI Analysis',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Student Information',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: darkBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        Row(
+                        const Row(
                           children: [
-                            CircleAvatar(
-                              radius: 25,
-                              backgroundColor: const Color(0xFFEFF6FF),
-                              child: const Icon(
-                                Icons.person_outline,
-                                color: primary,
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(width: 15),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    student,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: darkBlue,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    email,
-                                    style: const TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
+                            Icon(Icons.auto_awesome, color: primary),
+                            SizedBox(width: 9),
+                            Text(
+                              'AI Generated Summary',
+                              style: TextStyle(
+                                color: darkBlue,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          aiSummary,
+                          style: const TextStyle(
+                            color: Colors.black54,
+                            height: 1.6,
+                          ),
                         ),
                       ],
                     ),
@@ -297,27 +314,56 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
 
                   const SizedBox(height: 22),
 
-                  // Management section
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                  // STUDENT INFORMATION
+                  _sectionCard(
+                    title: 'Student Information',
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 25,
+                          backgroundColor: Color(0xFFEFF6FF),
+                          child: Icon(
+                            Icons.person_outline,
+                            color: primary,
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                student,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: darkBlue,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                email,
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // MANAGEMENT SECTION
+                  _sectionCard(
+                    title: 'Manage Complaint',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Manage Complaint',
-                          style: TextStyle(
-                            color: darkBlue,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-
                         const Text(
                           'Assign Department',
                           style: TextStyle(
@@ -326,7 +372,6 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
                           ),
                         ),
                         const SizedBox(height: 10),
-
                         DropdownButtonFormField<String>(
                           value: selectedDepartment,
                           isExpanded: true,
@@ -337,17 +382,17 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
                               child: Text(department),
                             );
                           }).toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() {
-                                selectedDepartment = value;
-                              });
-                            }
-                          },
+                          onChanged: isSaving
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    setState(() {
+                                      selectedDepartment = value;
+                                    });
+                                  }
+                                },
                         ),
-
                         const SizedBox(height: 20),
-
                         const Text(
                           'Update Status',
                           style: TextStyle(
@@ -356,7 +401,6 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
                           ),
                         ),
                         const SizedBox(height: 10),
-
                         DropdownButtonFormField<String>(
                           value: selectedStatus,
                           isExpanded: true,
@@ -369,30 +413,44 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
                               child: Text(status),
                             );
                           }).toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() {
-                                selectedStatus = value;
-                              });
-                            }
-                          },
+                          onChanged: isSaving
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    setState(() {
+                                      selectedStatus = value;
+                                    });
+                                  }
+                                },
                         ),
-
                         const SizedBox(height: 25),
-
                         SizedBox(
                           width: double.infinity,
                           height: 52,
                           child: ElevatedButton.icon(
-                            onPressed: saveChanges,
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text(
-                              'Save Changes',
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                            onPressed: isSaving ? null : saveChanges,
+                            icon: isSaving
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.save_outlined),
+                            label: Text(
+                              isSaving ? 'Saving Changes...' : 'Save Changes',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primary,
                               foregroundColor: Colors.white,
+                              disabledBackgroundColor: primary.withValues(
+                                alpha: 0.6,
+                              ),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(11),
@@ -408,6 +466,33 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _sectionCard({required String title, required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: darkBlue,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 22),
+          child,
+        ],
       ),
     );
   }
@@ -480,16 +565,36 @@ class _ComplaintDetailsViewState extends State<ComplaintDetailsView> {
     );
   }
 
-  void saveChanges() {
-    Get.back(result: selectedStatus);
+  Future<void> saveChanges() async {
+    final complaintId = getValue(['id', 'complaintId'], '');
 
-    Get.snackbar(
-      'Success',
-      'Complaint status updated successfully.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.white,
-      colorText: darkBlue,
-      margin: const EdgeInsets.all(15),
+    if (complaintId.isEmpty) {
+      Get.snackbar(
+        'Error',
+        'Complaint ID not found',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    setState(() {
+      isSaving = true;
+    });
+
+    final success = await controller.updateComplaint(
+      complaintId: complaintId,
+      status: selectedStatus,
+      department: selectedDepartment,
     );
+
+    if (!mounted) return;
+
+    setState(() {
+      isSaving = false;
+    });
+
+    if (success) {
+      Get.back();
+    }
   }
 }
