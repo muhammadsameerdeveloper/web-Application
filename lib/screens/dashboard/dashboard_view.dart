@@ -1106,6 +1106,18 @@ class DashboardView extends GetView<DashboardController> {
           Obx(() {
             final activities = controller.recentActivities;
 
+            print('========== DASHBOARD VIEW DEBUG ==========');
+            print('VIEW CONTROLLER ID: ${identityHashCode(controller)}');
+            print('VIEW ACTIVITIES:');
+
+            for (final activity in activities) {
+              print(
+                '${activity['type']} | ${activity['subtitle']} | ID: ${activity['id']}',
+              );
+            }
+
+            print('==========================================');
+
             if (activities.isEmpty) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 25),
@@ -1144,9 +1156,15 @@ class DashboardView extends GetView<DashboardController> {
                 } else if (type == 'resolved') {
                   icon = Icons.check_circle_rounded;
                   color = const Color(0xFF16A36A);
-                } else {
+                } else if (type == 'complaint') {
                   icon = Icons.report_problem_rounded;
                   color = const Color(0xFFF59E0B);
+                } else if (type == 'lost_found') {
+                  icon = Icons.inventory_2_rounded;
+                  color = const Color(0xFF8B5CF6);
+                } else {
+                  icon = Icons.notifications_rounded;
+                  color = AppColors.greyColor;
                 }
 
                 return _activityItem(

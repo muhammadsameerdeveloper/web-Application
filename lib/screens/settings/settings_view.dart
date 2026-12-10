@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../controllers/admin_password_controller.dart';
+
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
 
@@ -59,7 +61,6 @@ class _SettingsViewState extends State<SettingsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
               Row(
                 children: [
                   IconButton(
@@ -107,7 +108,6 @@ class _SettingsViewState extends State<SettingsView> {
 
               const SizedBox(height: 28),
 
-              // Settings Content
               LayoutBuilder(
                 builder: (context, constraints) {
                   if (constraints.maxWidth >= 950) {
@@ -163,7 +163,6 @@ class _SettingsViewState extends State<SettingsView> {
 
               const SizedBox(height: 25),
 
-              // Bottom Save Button
               Align(
                 alignment: Alignment.centerRight,
                 child: ElevatedButton.icon(
@@ -187,7 +186,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // University Settings
   Widget universitySettingsCard() {
     return settingsCard(
       icon: Icons.account_balance_outlined,
@@ -210,7 +208,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Admin Profile
   Widget adminProfileCard() {
     return settingsCard(
       icon: Icons.person_outline,
@@ -261,7 +258,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Notification Settings
   Widget notificationSettingsCard() {
     return settingsCard(
       icon: Icons.notifications_none,
@@ -299,7 +295,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Preferences
   Widget preferencesCard() {
     return settingsCard(
       icon: Icons.tune,
@@ -324,9 +319,7 @@ class _SettingsViewState extends State<SettingsView> {
             }
           },
         ),
-
         const SizedBox(height: 18),
-
         const Text(
           'Timezone',
           style: TextStyle(fontWeight: FontWeight.w600, color: darkBlue),
@@ -348,9 +341,7 @@ class _SettingsViewState extends State<SettingsView> {
             }
           },
         ),
-
         const SizedBox(height: 18),
-
         const Text(
           'Appearance',
           style: TextStyle(fontWeight: FontWeight.w600, color: darkBlue),
@@ -377,7 +368,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Security Settings
   Widget securitySettingsCard() {
     return settingsCard(
       icon: Icons.security_outlined,
@@ -422,7 +412,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // System Status
   Widget systemStatusCard() {
     return settingsCard(
       icon: Icons.monitor_heart_outlined,
@@ -463,7 +452,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Common Settings Card
   Widget settingsCard({
     required IconData icon,
     required String title,
@@ -513,7 +501,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Text Field
   Widget settingsField(
     String label,
     TextEditingController controller,
@@ -541,7 +528,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Switch Tile
   Widget switchTile(
     String title,
     String subtitle,
@@ -577,7 +563,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Status Row
   Widget statusRow(String title, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
@@ -612,11 +597,19 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  // Change Password Dialog
+  // Firebase Change Password Dialog
   void showChangePasswordDialog() {
     final currentController = TextEditingController();
     final newController = TextEditingController();
     final confirmController = TextEditingController();
+
+    final passwordController = Get.isRegistered<AdminPasswordController>()
+        ? Get.find<AdminPasswordController>()
+        : Get.put(AdminPasswordController());
+
+    final isCurrentVisible = false.obs;
+    final isNewVisible = false.obs;
+    final isConfirmVisible = false.obs;
 
     Get.dialog(
       AlertDialog(
@@ -626,64 +619,151 @@ class _SettingsViewState extends State<SettingsView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              passwordField(currentController, 'Current Password'),
+              Obx(
+                () => passwordField(
+                  currentController,
+                  'Current Password',
+                  isVisible: isCurrentVisible.value,
+                  onVisibilityChanged: (value) =>
+                      isCurrentVisible.value = value,
+                ),
+              ),
               const SizedBox(height: 14),
-              passwordField(newController, 'New Password'),
+              Obx(
+                () => passwordField(
+                  newController,
+                  'New Password',
+                  isVisible: isNewVisible.value,
+                  onVisibilityChanged: (value) => isNewVisible.value = value,
+                ),
+              ),
               const SizedBox(height: 14),
-              passwordField(confirmController, 'Confirm New Password'),
+              Obx(
+                () => passwordField(
+                  confirmController,
+                  'Confirm New Password',
+                  isVisible: isConfirmVisible.value,
+                  onVisibilityChanged: (value) =>
+                      isConfirmVisible.value = value,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Password must contain at least 6 characters.',
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+              ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
-          ElevatedButton(
+          TextButton(
             onPressed: () {
-              if (currentController.text.isEmpty ||
-                  newController.text.isEmpty ||
-                  confirmController.text.isEmpty) {
-                Get.snackbar('Required', 'Please fill all password fields.');
-                return;
-              }
-
-              if (newController.text != confirmController.text) {
-                Get.snackbar('Password Error', 'New passwords do not match.');
-                return;
-              }
-
               Get.back();
-
-              Get.snackbar(
-                'Demo Mode',
-                'Password change will work after backend integration.',
-              );
-
               currentController.dispose();
               newController.dispose();
               confirmController.dispose();
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primary,
-              foregroundColor: Colors.white,
+            child: const Text('Cancel'),
+          ),
+          Obx(
+            () => ElevatedButton(
+              onPressed: passwordController.isLoading.value
+                  ? null
+                  : () async {
+                      final currentPassword = currentController.text.trim();
+                      final newPassword = newController.text;
+                      final confirmPassword = confirmController.text;
+
+                      if (currentPassword.isEmpty ||
+                          newPassword.isEmpty ||
+                          confirmPassword.isEmpty) {
+                        Get.snackbar(
+                          'Required',
+                          'Please fill all password fields.',
+                        );
+                        return;
+                      }
+
+                      if (newPassword.length < 6) {
+                        Get.snackbar(
+                          'Password Error',
+                          'New password must contain at least 6 characters.',
+                        );
+                        return;
+                      }
+
+                      if (newPassword != confirmPassword) {
+                        Get.snackbar(
+                          'Password Error',
+                          'New passwords do not match.',
+                        );
+                        return;
+                      }
+
+                      if (currentPassword == newPassword) {
+                        Get.snackbar(
+                          'Password Error',
+                          'New password must be different.',
+                        );
+                        return;
+                      }
+
+                      final success = await passwordController.changePassword(
+                        currentPassword: currentPassword,
+                        newPassword: newPassword,
+                      );
+
+                      if (success) {
+                        currentController.dispose();
+                        newController.dispose();
+                        confirmController.dispose();
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primary,
+                foregroundColor: Colors.white,
+              ),
+              child: passwordController.isLoading.value
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Update Password'),
             ),
-            child: const Text('Update Password'),
           ),
         ],
       ),
+      barrierDismissible: false,
     );
   }
 
-  Widget passwordField(TextEditingController controller, String label) {
+  Widget passwordField(
+    TextEditingController controller,
+    String label, {
+    required bool isVisible,
+    required ValueChanged<bool> onVisibilityChanged,
+  }) {
     return TextField(
       controller: controller,
-      obscureText: true,
+      obscureText: !isVisible,
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
+        suffixIcon: IconButton(
+          onPressed: () => onVisibilityChanged(!isVisible),
+          icon: Icon(isVisible ? Icons.visibility_off : Icons.visibility),
+        ),
       ),
     );
   }
 
-  // Save Settings
   void saveSettings() {
     Get.snackbar(
       'Settings Saved',
